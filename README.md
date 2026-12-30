@@ -9,7 +9,7 @@ The repository now lives on a single branch and the documents referenced below a
 * [Factors in the complex space](Complex%20space.md) introduces the simultaneous-real mapping and illustrates how trial division, Fermat's method, and complex trial multiplication interact on the complex lattice.
 * The `Prime Factorization` directory gathers algorithms that combine these insights into practical routines.
 * The `R` and `julia` directories contain the code used to generate the visualisations and to prototype the factorisation methods.
-* [The pull of the dual roots](R/README.md#newton-attractor-the-pull-of-the-dual-roots) animates Newton-Raphson on `x^2 + C`, where the conjugate roots `± i·sqrt(C)` pull every real iterate equally and the simultaneous-real pair `[-sqrt(C), +sqrt(C)]` turns out to be the interquartile range of the non-convergent real orbit.
+* [The cumulative pull of the dual roots](R/README.md#newton-attractor-the-cumulative-pull-of-the-dual-roots) animates Newton-Raphson on `x^2 + C`, where the conjugate roots `± i·sqrt(C)` pull every real iterate equally and the simultaneous-real pair `[-sqrt(C), +sqrt(C)]` turns out to be the interquartile range of the non-convergent real orbit.
 
 ## Mapping simultaneous reals
 

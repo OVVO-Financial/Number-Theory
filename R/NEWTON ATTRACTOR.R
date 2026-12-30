@@ -77,7 +77,53 @@ nf <- function(v, d = 7) formatC(v, format = "g", digits = d, width = 1)
 
 
 ### ---------------------------------------------------------------------
-###  One animation frame: four panels, all driven by iterate number `k`.
+###  style = "pairs" (default): the original two-panel phase plot.
+###
+###  Consecutive estimates are plotted against each other and the trace is
+###  never cleared, so what accumulates is the cumulative pull: the steelblue
+###  path keeps being drawn back across the two red root lines at +/- sqrt(C),
+###  densely in "Zoom" and with the rare long excursions in "Total".  The path
+###  crosses X0 = 0 exactly on those lines, since (x^2 - C)/(2x) = 0 if and
+###  only if x = +/- sqrt(C).
+### ---------------------------------------------------------------------
+Newton_attractor_frame_pairs <- function(orb, k) {
+
+  x <- orb$x; s <- orb$s; C <- orb$constant
+  np <- length(x) - 1                    # number of consecutive pairs
+  k  <- max(1, min(k, np))
+  rng <- range(x)
+
+  par(mfrow = c(1, 2), mar = c(4.2, 4.4, 2.6, 1.2), oma = c(2.4, 0, 4.0, 0),
+      bg = "white", cex.main = 1.15, cex.lab = 0.95, cex.axis = 0.85)
+
+  ## ---- Total: the whole excursion range ------------------------------
+  plot(x[1:k], x[2:(k + 1)], type = "l", col = "steelblue", lwd = 1.5,
+       main = "Total", xlab = "X1", ylab = "X0", xlim = rng, ylim = rng)
+  abline(v = c(-s, s), col = "red", lwd = 1.6)
+  points(x[k], x[k + 1], pch = 16, col = "steelblue4", cex = 1.2)
+
+  ## ---- Zoom: the crowding between the two roots ----------------------
+  plot(x[1:k], x[2:(k + 1)], type = "l", col = "steelblue", lwd = 1.5,
+       main = "Zoom", xlab = "X1", ylab = "X0",
+       xlim = c(-2 * s, 2 * s), ylim = c(-2 * s, 2 * s))
+  abline(v = c(-s, s), col = "red", lwd = 1.6)
+  points(x[k], x[k + 1], pch = 16, col = "steelblue4", cex = 1.2)
+
+  inside <- mean(abs(x[seq_len(k + 1)]) <= s)
+  mtext(sprintf("Newton-Raphson on f(x) = x\u00b2 + %s : the cumulative pull of the dual roots",
+                nf(C, 8)),
+        outer = TRUE, line = 2.0, cex = 1.3, font = 2)
+  mtext(sprintf("roots \u00b1i\u221a%s = \u00b1%si   \u2192   simultaneous reals  [ %s , %s ]   (red)",
+                nf(C, 8), nf(s), nf(-s), nf(s)),
+        outer = TRUE, line = 0.8, cex = 0.95, col = "red")
+  mtext(sprintf("iteration %d of %d        inside [ -\u221aC , +\u221aC ] so far: %.0f%%   (limit 50%%)",
+                k, np, 100 * inside),
+        side = 1, outer = TRUE, line = 0.9, cex = 0.85, col = "#555555")
+}
+
+
+### ---------------------------------------------------------------------
+###  style = "analysis": four panels, one per claim, driven by iterate `k`.
 ### ---------------------------------------------------------------------
 Newton_attractor_frame <- function(orb, k) {
 
@@ -233,17 +279,29 @@ Newton_attractor_frame <- function(orb, k) {
 ### ---------------------------------------------------------------------
 ###  Driver: on-screen animation, or a gif.
 ### ---------------------------------------------------------------------
-Newton_attractor <- function(constant = 25, x0 = 0.7, N = 90, gif = NULL,
-                             width = 900, height = 900, res = 96,
+### x0 = 4.51 is simply a seed whose first 90 steps contain no extreme
+### excursion: the orbit is Cauchy-tailed, so a seed that happens to pass very
+### close to the pole at 0 throws one iterate into the thousands and flattens
+### the "Total" panel onto its axis.  Every seed gives the same picture in
+### "Zoom", and the same statistics in the long run.
+Newton_attractor <- function(constant = 25, x0 = 4.51, N = 90, gif = NULL,
+                             style = c("pairs", "analysis"),
+                             width = NULL, height = NULL, res = 96,
                              delay = 12, hold = 14, colors = 64, fuzz = 2,
                              pause = 0.08) {
 
+  style <- match.arg(style)
+  draw  <- if (style == "pairs") Newton_attractor_frame_pairs
+           else                  Newton_attractor_frame
+  if (is.null(width))  width  <- if (style == "pairs") 1000 else 900
+  if (is.null(height)) height <- if (style == "pairs")  560 else 900
+
   orb <- Newton_orbit(constant, x0 = x0, N = N)
-  n   <- length(orb$x)
+  n   <- if (style == "pairs") length(orb$x) - 1 else length(orb$x)
 
   if (is.null(gif)) {                                  # interactive preview
     for (k in seq_len(n)) {
-      Newton_attractor_frame(orb, k)
+      draw(orb, k)
       Sys.sleep(pause)
     }
     return(invisible(orb))
@@ -256,7 +314,7 @@ Newton_attractor <- function(constant = 25, x0 = 0.7, N = 90, gif = NULL,
   for (k in seq_len(n)) {
     png(file.path(frame_dir, sprintf("frame_%04d.png", k)),
         width = width, height = height, res = res, type = "cairo")
-    Newton_attractor_frame(orb, k)
+    draw(orb, k)
     dev.off()
   }
   ## hold the last frame so the gif pauses on the finished picture
