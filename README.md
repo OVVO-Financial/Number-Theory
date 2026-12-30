@@ -9,6 +9,7 @@ The repository now lives on a single branch and the documents referenced below a
 * [Factors in the complex space](Complex%20space.md) introduces the simultaneous-real mapping and illustrates how trial division, Fermat's method, and complex trial multiplication interact on the complex lattice.
 * The `Prime Factorization` directory gathers algorithms that combine these insights into practical routines.
 * The `R` and `julia` directories contain the code used to generate the visualisations and to prototype the factorisation methods.
+* [The pull of the dual roots](R/README.md#newton-attractor-the-pull-of-the-dual-roots) animates Newton-Raphson on `x^2 + C`, where the conjugate roots `± i·sqrt(C)` pull every real iterate equally and the simultaneous-real pair `[-sqrt(C), +sqrt(C)]` turns out to be the interquartile range of the non-convergent real orbit.
 
 ## Mapping simultaneous reals
 
@@ -31,7 +32,7 @@ These pairs are the foundation for the geometric interpretations used throughout
 | [`Complex space.md`](Complex%20space.md) | Narrative overview of the complex-space factor strip and how different algorithms traverse it. |
 | [`Prime Factorization/`](Prime%20Factorization/README.md) | Detailed write-ups for each factorisation method together with Julia source files. |
 | [`Prime Factorization/README.md`](Prime%20Factorization/README.md) | Entry point for the factorisation notes shown below. |
-| [`R/`](R/) | R scripts for generating the diagrams plus a gallery of their output. |
+| [`R/`](R/) | R scripts for generating the diagrams and animations, plus a gallery of their output. |
 | [`julia/`](julia/) | Julia implementations of the algorithms, including supporting utilities such as `Newton_Square_Root.jl`. |
 | [`Number Theory Papers/`](Number%20Theory%20Papers/) | Research papers that motivate the approach and provide mathematical background. |
 | [`Images/`](Images/) | Static images embedded throughout the documentation. |
