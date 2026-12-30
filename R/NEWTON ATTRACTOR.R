@@ -91,19 +91,35 @@ Newton_attractor_frame_pairs <- function(orb, k) {
   x <- orb$x; s <- orb$s; C <- orb$constant
   np <- length(x) - 1                    # number of consecutive pairs
   k  <- max(1, min(k, np))
-  rng <- range(x)
+
+  ## A long run is Cauchy-tailed, so the literal full range puts the two root
+  ## lines on top of each other at the origin.  `clip` windows "Total" on a
+  ## quantile of |x| instead, and the panel says how many iterates it leaves
+  ## outside; clip = 1 restores the literal range.
+  clip  <- if (is.null(orb$clip))  0.90 else orb$clip
+  W     <- if (clip >= 1) max(abs(x)) else unname(quantile(abs(x), clip))
+  out   <- sum(abs(x[seq_len(k + 1)]) > W)
+  ## With many iterations the trace is read as density, not as a single path.
+  alpha <- if (is.null(orb$alpha)) max(0.22, min(1, 80 / np)) else orb$alpha
+  lwd   <- if (np > 300) 0.9 else 1.5
+  trace <- adjustcolor("steelblue", alpha.f = alpha)
 
   par(mfrow = c(1, 2), mar = c(4.2, 4.4, 2.6, 1.2), oma = c(2.4, 0, 4.0, 0),
       bg = "white", cex.main = 1.15, cex.lab = 0.95, cex.axis = 0.85)
 
   ## ---- Total: the whole excursion range ------------------------------
-  plot(x[1:k], x[2:(k + 1)], type = "l", col = "steelblue", lwd = 1.5,
-       main = "Total", xlab = "X1", ylab = "X0", xlim = rng, ylim = rng)
+  plot(x[1:k], x[2:(k + 1)], type = "l", col = trace, lwd = lwd,
+       main = "Total", xlab = "X1", ylab = "X0",
+       xlim = c(-W, W), ylim = c(-W, W))
   abline(v = c(-s, s), col = "red", lwd = 1.6)
   points(x[k], x[k + 1], pch = 16, col = "steelblue4", cex = 1.2)
+  if (clip < 1)
+    mtext(sprintf("window holds %.0f%% of the orbit; %d excursion%s beyond \u00b1%s",
+                  100 * clip, out, if (out == 1) "" else "s", nf(W, 4)),
+          side = 3, line = 0.15, cex = 0.7, col = "#777777")
 
   ## ---- Zoom: the crowding between the two roots ----------------------
-  plot(x[1:k], x[2:(k + 1)], type = "l", col = "steelblue", lwd = 1.5,
+  plot(x[1:k], x[2:(k + 1)], type = "l", col = trace, lwd = lwd,
        main = "Zoom", xlab = "X1", ylab = "X0",
        xlim = c(-2 * s, 2 * s), ylim = c(-2 * s, 2 * s))
   abline(v = c(-s, s), col = "red", lwd = 1.6)
@@ -279,16 +295,15 @@ Newton_attractor_frame <- function(orb, k) {
 ### ---------------------------------------------------------------------
 ###  Driver: on-screen animation, or a gif.
 ### ---------------------------------------------------------------------
-### x0 = 4.51 is simply a seed whose first 90 steps contain no extreme
-### excursion: the orbit is Cauchy-tailed, so a seed that happens to pass very
-### close to the pole at 0 throws one iterate into the thousands and flattens
-### the "Total" panel onto its axis.  Every seed gives the same picture in
-### "Zoom", and the same statistics in the long run.
-Newton_attractor <- function(constant = 25, x0 = 4.51, N = 90, gif = NULL,
+### `frames` caps the number of drawn frames: a long run is animated one
+### iteration at a time at the start and then in accelerating blocks, so the gif
+### stays a reasonable length whatever N is.
+Newton_attractor <- function(constant = 25, x0 = 0.7, N = 1000, gif = NULL,
                              style = c("pairs", "analysis"),
+                             frames = 170, clip = 0.90, alpha = NULL,
                              width = NULL, height = NULL, res = 96,
-                             delay = 12, hold = 14, colors = 64, fuzz = 2,
-                             pause = 0.08) {
+                             delay = 10, hold = 24, colors = 64, fuzz = 2,
+                             pause = 0.05) {
 
   style <- match.arg(style)
   draw  <- if (style == "pairs") Newton_attractor_frame_pairs
@@ -297,10 +312,20 @@ Newton_attractor <- function(constant = 25, x0 = 4.51, N = 90, gif = NULL,
   if (is.null(height)) height <- if (style == "pairs")  560 else 900
 
   orb <- Newton_orbit(constant, x0 = x0, N = N)
+  orb$clip <- clip; orb$alpha <- alpha
   n   <- if (style == "pairs") length(orb$x) - 1 else length(orb$x)
 
+  ## one frame per iteration while there is something to see in each, then
+  ## geometrically spaced blocks
+  ks <- if (n <= frames) seq_len(n) else {
+    head_n <- min(30, frames %/% 4)
+    unique(c(seq_len(head_n),
+             round(exp(seq(log(head_n + 1), log(n),
+                           length.out = frames - head_n)))))
+  }
+
   if (is.null(gif)) {                                  # interactive preview
-    for (k in seq_len(n)) {
+    for (k in ks) {
       draw(orb, k)
       Sys.sleep(pause)
     }
@@ -311,21 +336,24 @@ Newton_attractor <- function(constant = 25, x0 = 4.51, N = 90, gif = NULL,
   frame_dir <- file.path(tempdir(), "newton_attractor_frames")
   unlink(frame_dir, recursive = TRUE); dir.create(frame_dir, recursive = TRUE)
 
-  for (k in seq_len(n)) {
-    png(file.path(frame_dir, sprintf("frame_%04d.png", k)),
+  for (i in seq_along(ks)) {
+    png(file.path(frame_dir, sprintf("frame_%04d.png", i)),
         width = width, height = height, res = res, type = "cairo")
-    draw(orb, k)
+    draw(orb, ks[i])
     dev.off()
   }
   ## hold the last frame so the gif pauses on the finished picture
-  last <- file.path(frame_dir, sprintf("frame_%04d.png", n))
+  nf_drawn <- length(ks)
+  last <- file.path(frame_dir, sprintf("frame_%04d.png", nf_drawn))
   for (k in seq_len(hold))
-    file.copy(last, file.path(frame_dir, sprintf("frame_%04d.png", n + k)))
+    file.copy(last, file.path(frame_dir, sprintf("frame_%04d.png", nf_drawn + k)))
 
-  frames <- file.path(frame_dir, sprintf("frame_%04d.png", seq_len(n + hold)))
-  ok <- Newton_assemble_gif(frames, gif, delay, colors, fuzz)
+  paths <- file.path(frame_dir,
+                     sprintf("frame_%04d.png", seq_len(nf_drawn + hold)))
+  ok <- Newton_assemble_gif(paths, gif, delay, colors, fuzz)
   if (ok) {
-    message(sprintf("wrote %s  (%d frames, %.1f MB)", gif, n + hold,
+    message(sprintf("wrote %s  (%d iterations in %d frames, %.1f MB)",
+                    gif, n, nf_drawn + hold,
                     file.info(gif)$size / 1024^2))
   } else {
     message("no gif encoder found on the PATH (magick / convert / ffmpeg); ",
@@ -396,6 +424,21 @@ Newton_attractor_checks <- function(constant = 25, N = 2e5) {
   cat("   empirical quartiles / sqrt(C) :",
       format(quantile(o, c(0.25, 0.5, 0.75)) / s, digits = 4),
       " (exact -1, 0, 1)\n")
+
+  ## 5. what a long run is, and is not.  Doubling has Lyapunov exponent log 2,
+  ## so two seeds a double's worth apart separate in roughly 53/log2(e) steps
+  ## and no trajectory survives 1000 iterations in double precision.  The
+  ## statistics do: they belong to the map, not to the trajectory.
+  a <- Newton_orbit(constant, x0 = 0.7,         N = 200)$x
+  b <- Newton_orbit(constant, x0 = 0.7 + 1e-12, N = 200)$x
+  m <- min(length(a), length(b))
+  split_at <- which(abs(a[seq_len(m)] - b[seq_len(m)]) > s)[1]
+  cat("5. seeds 1e-12 apart part company (by more than sqrt(C)) at step",
+      split_at, "\n")
+  cat("   but over", length(o), "steps both seeds agree on the statistics:",
+      format(mean(abs(o) <= s), digits = 4), "vs",
+      format(mean(abs(Newton_orbit(constant, 0.7 + 1e-12, N)$x[-1]) <= s),
+             digits = 4), "\n")
   invisible(NULL)
 }
 

@@ -196,14 +196,16 @@ roots carry the same unordered real pair:
 
 Those are the two red lines. Consecutive estimates are plotted against each
 other and the steelblue trace is never cleared, so the animation accumulates:
-every excursion is drawn back across the pair, densely in `Zoom` and with the
-long flights in `Total`. The trace crosses `X0 = 0` exactly on the red lines,
-since `(x² - C)/(2x) = 0` if and only if `x = ± sqrt(C)`.
+over 1,000 iterations the trace stops reading as a path and starts reading as a
+density, and what it fills in is the corridor between the two roots. The trace
+crosses `X0 = 0` exactly on the red lines, since `(x² - C)/(2x) = 0` if and only
+if `x = ± sqrt(C)`, and the slanted band in `Total` is the far field `X0 = X1/2`.
 
 ```r
 source("NEWTON ATTRACTOR.R")
-Newton_attractor(25)                                            # on screen
+Newton_attractor(25)                                            # 1000 iterations
 Newton_attractor(25, gif = "../Images/Newton Attractor Dual Roots.gif")
+Newton_attractor(25, N = 90, frames = 90)                       # the short run
 Newton_attractor(25, style = "analysis")                        # four-panel view
 Newton_attractor_checks(25)                                     # numerical audit
 ```
@@ -212,7 +214,8 @@ Newton_attractor_checks(25)                                     # numerical audi
 
 The real iteration can never pick one root over the other, and the pair it
 cannot escape is what the picture fills in. `Newton_attractor_checks()` verifies
-the four statements behind that, and `style = "analysis"` draws one panel each:
+the five statements behind that, and `style = "analysis"` draws a panel for each
+of the first four:
 
 | Statement | Check at `C = 25` |
 | --------- | ----------------- |
@@ -220,6 +223,7 @@ the four statements behind that, and `style = "analysis"` draws one panel each:
 | **Angle doubling.** With `x = sqrt(C)·cot(θ)` the Newton step `x -> (x² - C)/(2x)` becomes exactly `θ -> 2θ (mod π)`. The iteration is not failing to converge, it is chaotic with Lyapunov exponent `log 2`. | agreement to `3.6e-15` |
 | **The real line is the tie.** Newton's method for a quadratic is conjugate to `w -> w²`, so the two basins are exactly the two open half planes split by the perpendicular bisector of the roots — here the real axis itself. Every real seed sits on the knife edge. | `2000 / 2000` complex seeds converge to the root on their own side |
 | **The pair is the interquartile range.** Doubling preserves Lebesgue measure in `θ`, and `\|x\| <= sqrt(C)` is exactly `θ ∈ [π/4, 3π/4]`, half the circle. The orbit's limiting law is Cauchy with scale `sqrt(C)`. | `50.1%` of `2e5` iterates inside; quartiles `-0.998, -0.001, 0.993` in units of `sqrt(C)` |
+| **No excursion escapes.** Far from the pair the step is `x -> x/2 - C/(2x) ≈ x/2`, so an iterate at distance `M` is reeled back inside the pair in about `log2(M / sqrt(C))` steps, one bit at a time. | mean ratio `0.49993` beyond `50·sqrt(C)`; `5.96` steps back inside against `5.76` predicted, over `6217` excursions |
 
 So the imaginary pair is not absent from the real line — it is the invariant
 structure of the real orbit. What a real Newton run returns in place of a limit
@@ -227,17 +231,26 @@ is the pair `[-sqrt(C), +sqrt(C)]`, as a distribution: the running percentage
 under the animation converges on 50%, which is the statement that the
 simultaneous reals of the roots are the orbit's quartiles.
 
-Three notes on the implementation. The original script used a forward difference
+**What 1,000 iterations are, and are not.** Because the orbit is conjugate to
+doubling, it loses one bit of the seed per step: two seeds `1e-12` apart part
+company within 39 steps, and against a 400-digit computation the double
+precision run from `x0 = 0.7` leaves the true orbit of that seed at step 47. So
+only the first few dozen iterations are the trajectory of the stated seed; the
+rest is a statistically faithful orbit of the map rather than of the seed, which
+is the honest reading of the picture. Nothing above depends on that — every
+claim is a property of the map or of its invariant measure, reproducible from
+any seed, which is why the audit runs over `2e5` iterates.
+
+Three notes on the drawing. The original script used a forward difference
 `(f(x+h) - f(x))/h` with `h = 0.01`; the exact derivative `2x` is used now, which
 also makes it clear that `x0 = 0` is the pole of the map rather than a usable
-seed. The default seed `x0 = 4.51` is one whose first 90 steps contain no extreme
-excursion — the orbit is Cauchy-tailed, so a seed passing very close to the pole
-throws a single iterate into the thousands and flattens `Total` onto its axis;
-`Zoom` and the statistics are unaffected by that choice. And because the orbit is
-conjugate to doubling, a double-precision trajectory *shadows* the exact one
-rather than reproducing it after ~50 steps — every claim above is a property of
-the map or of its invariant measure, not of one trajectory, which is why the
-audit runs over `2e5` iterates.
+seed. `Total` is windowed on the `clip = 0.90` quantile of `|x|` and says how
+many excursions it leaves outside, because the orbit is Cauchy-tailed and the
+literal full range — one iterate reaches `2348·sqrt(C)` here — would put both
+root lines on top of each other at the origin; `clip = 1` restores it. And the
+trace is drawn with alpha so that overlap reads as density, with `frames`
+capping the gif at one frame per iteration early on and accelerating blocks
+after that.
 
 The gif is assembled with ImageMagick (`magick` or `convert`) or ffmpeg,
 whichever is on the `PATH`; with none of them the png frames are kept and their
